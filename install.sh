@@ -576,6 +576,11 @@ for unit in uceo-update-agent.timer uceo-licence.timer uceo-host-agent.service u
   [ -f "/etc/systemd/system/$unit" ] || continue
   systemctl enable --now "$unit" >/dev/null 2>&1 || echo "Note: $unit did not start; see 'systemctl status $unit'."
 done
+# Minimal cloud images (Azure's Debian) ship without cron: nothing in
+# /etc/cron.d would ever run, backups included (NZ, 2026-11-27).
+command -v cron >/dev/null || command -v crond >/dev/null \
+  || { command -v apt-get >/dev/null && pkg_install cron || pkg_install cronie; }
+systemctl enable --now cron >/dev/null 2>&1 || systemctl enable --now crond >/dev/null 2>&1 || true
 cat > /etc/cron.d/uceo <<EOF
 # Yaxxa Engagement Orchestrator (installer). Times are the server's zone.
 SHELL=/bin/bash
