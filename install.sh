@@ -356,7 +356,7 @@ chmod 755 "$DIR" "$DIR"/scripts/*.sh "$DIR"/scripts/ops/*.sh 2>/dev/null || true
 # --- 4. Settings and secrets --------------------------------------------------
 if [ "$INSTALLED" = 0 ]; then
   log "writing $ENV with new secrets"
-  pg=$(secret); app=$(secret); plat=$(secret); edge=$(secret)
+  pg=$(secret); app=$(secret); plat=$(secret); edge=$(secret); nats=$(secret); store=$(secret)
   # A cloud server with no IPv6 route (AWS VPCs have none unless asked) must try
   # IPv4 first: Cloudflare-fronted names answer with AAAA first, and Node would
   # wait on an address it cannot reach (the API could not fetch sign-in's keys
@@ -400,6 +400,13 @@ DATABASE_PLATFORM_URL=postgres://uceo_platform:$plat@localhost:5432/uceo
 DATABASE_MIGRATION_URL=postgres://uceo:$pg@localhost:5432/uceo
 REDIS_URL=redis://localhost:6379
 NATS_URL=nats://localhost:4222
+# Messaging token (PL-3): clients send NATS_TOKEN, the server requires
+# NATS_SERVER_TOKEN. Same value. An installation from before them gets both
+# with its updates, in that order (uceo-host-agent.sh secrets_send).
+NATS_TOKEN=$nats
+NATS_SERVER_TOKEN=$nats
+# The image store's password for servers joined to this one (PL-1, user uceo).
+UCEO_STORE_PASSWORD=$store
 
 S3_ENDPOINT=http://localhost:9000
 S3_REGION=us-east-1
@@ -482,6 +489,9 @@ set -a; . "$ENV"; set +a
 log "setting the kernel limits (/etc/sysctl.d/90-uceo.conf)"
 bash "$DIR/scripts/uceo-host-agent.sh" host-limits \
   || echo "Note: the kernel limits were not all set; Platform → Servers shows which, with the fix."
+# The image store's password file (PL-1), for when servers are added.
+UCEO_DIR="$DIR" bash "$DIR/scripts/uceo-host-agent.sh" store-htpasswd \
+  || echo "Note: the image store's password file was not written; the next update writes it."
 BASE=(docker compose -p uceo -f "$DIR/infrastructure/compose/docker-compose.yml" --env-file "$ENV")
 # A server of a pair (ADR-0011) runs its database under Patroni: never start
 # it without that layer, or the copy would run on its own.
