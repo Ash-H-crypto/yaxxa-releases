@@ -164,6 +164,15 @@ else
   done
   [ -z "$busy" ] || die "these ports are already in use:$busy (another web server, SIP server or database?)"
 fi
+# An interrupted update is finished by uceo-update.sh only: this run would leave running core
+# services on their old settings, and the record of what had to change would no longer apply.
+update_unfinished() {
+  local state="${UCEO_STATE_DIR:-/var/lib/uceo}" to from rest
+  [ -s "$state/update-unfinished" ] && [ -d "$state/update-previous/previous-scripts" ] || return 0
+  read -r to from rest < "$state/update-unfinished"
+  [ "${UCEO_VERSION:-}" = "$to" ] || [ "${UCEO_VERSION:-}" = "$from" ] || return 0
+  die "an update to $to was interrupted; finish it first: sudo $DIR/scripts/uceo-update.sh $to"
+}
 # Run again on an installed server: never beside an update (uceo-update.sh
 # holds the same lock), which would switch the release under this run.
 if [ "$INSTALLED" = 1 ]; then
@@ -171,6 +180,7 @@ if [ "$INSTALLED" = 1 ]; then
   mkdir -p "$(dirname "$UPDATE_LOCK")"
   exec 9>"$UPDATE_LOCK"
   flock -n 9 || die "an update is running on this server; run this again once it has finished"
+  update_unfinished
 fi
 # Given in the command, the centre's address wins over what .env said.
 [ -z "${ARG_LICENCE_URL:-}" ] || LICENCE_URL="${ARG_LICENCE_URL%/}"
